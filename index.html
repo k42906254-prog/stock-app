@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="th"><head><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%231e6fd9%22%2F%3E%3Cpath%20d%3D%22M6%2026%2032%2010l26%2016z%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%229%22%20y%3D%2226%22%20width%3D%2246%22%20height%3D%2228%22%20fill%3D%22%23ffffff%22%2F%3E%3Crect%20x%3D%2225%22%20y%3D%2236%22%20width%3D%2214%22%20height%3D%2218%22%20fill%3D%22%231e6fd9%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2230%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2243%22%20y%3D%2230%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2213%22%20y%3D%2242%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23f59e0b%22%2F%3E%3Crect%20x%3D%2243%22%20y%3D%2242%22%20width%3D%228%22%20height%3D%228%22%20fill%3D%22%23f59e0b%22%2F%3E%3C%2Fsvg%3E">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ระบบเบิกวัสดุอุปกรณ์ - สต็อก Excel</title>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -133,8 +134,9 @@ async function saveCloudFromModal(){
     if(st && st.items && st.items.length){
       _loading = true; items = st.items; tx = st.fx || []; reqs = st.reqs || [];
       const _mig = renumberCodesIfOld();
+      const _mgd = mergeDupItems();
       save(); saveTx(); saveReq(); _loading = false;
-      if(_mig) await sbUpsert();
+      if(_mig||_mgd) await sbUpsert();
     } else {
       await sbUpsert();
     }
@@ -174,8 +176,9 @@ async function loadFromCloud(){
     if(st && st.items && st.items.length){
       _loading = true; items = st.items; tx = st.fx || []; reqs = st.reqs || [];
       const _mig = renumberCodesIfOld();
+      const _mgd = mergeDupItems();
       save(); saveTx(); saveReq(); _loading = false;
-      if(_mig) await sbUpsert();
+      if(_mig||_mgd) await sbUpsert();
     } else {
       await sbUpsert();
     }
@@ -196,6 +199,7 @@ let _migrated=false; items.forEach(_it=>{ if(_it.cat==='หลอดไฟ โ�
 items.forEach(i=>{ if(i.total==null) i.total = i.qty; });
 if(items.some(i=>!i.code || /^M\d+$/.test(i.code||''))){ const _n={}; items.forEach(i=>{ const _p=catPrefix(i.cat); _n[_p]=(_n[_p]||0)+1; i.code=_p+String(_n[_p]).padStart(3,'0'); }); }
 renumberCodesIfOld();
+mergeDupItems();
 save();
 function escXml(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function sheetXml(name, list){ let x='<Worksheet ss:Name="'+escXml(String(name).slice(0,31).replace(/[\\/\?\*\[\]:]/g,' '))+'"><Table>'; x+='<Row><Cell><Data ss:Type="String">'+escXml(name)+'</Data></Cell></Row>'; x+='<Row>'+['รหัส','อุปกรณ์','หมวดหมู่','จำนวนทั้งหมด','คงเหลือ','หน่วย','สถานะ'].map(h=>'<Cell><Data ss:Type="String">'+escXml(h)+'</Data></Cell>').join('')+'</Row>'; list.forEach(i=>{ x+='<Row><Cell><Data ss:Type="String">'+escXml(i.code||'')+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.name)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(catLabel(i.cat))+'</Data></Cell><Cell><Data ss:Type="Number">'+(i.total??i.qty)+'</Data></Cell><Cell><Data ss:Type="Number">'+i.qty+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.unit)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(isLow(i)?('ใกล้หมด '+lowPct(i)+'%'):'ปกติ')+'</Data></Cell></Row>'; }); x+='<Row><Cell><Data ss:Type="String">รวม</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String">'+list.length+' รายการ</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+(i.total??i.qty),0)+'</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+i.qty,0)+'</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String"></Data></Cell></Row>'; x+='</Table></Worksheet>'; return x; }
@@ -261,10 +265,15 @@ function deleteOne(code, btn){ if(!armDelete(btn, 'ยืนยันลบ?')) 
 function openEdit(code){ editCode=code; selCodes=[code]; render(); }
 function openEditSelected(){ if(!selCodes.length) return alert('ติ๊กเลือกรหัสที่ต้องการแก้ไขก่อน'); if(selCodes.length>1) return alert('แก้ไขทีละ 1 รายการ — ติ๊กแค่รหัสเดียว'); editCode=selCodes[0]; render(); }
 function cancelEdit(){ editCode=null; render(); }
-function saveEdit(){ const orig=items.find(x=>x.code===editCode); if(!orig) return; const nc=document.getElementById('ed_code').value.trim(); const nm=document.getElementById('ed_name').value.trim(); const ct=document.getElementById('ed_cat').value.trim()||'ทั่วไป'; const un=document.getElementById('ed_unit').value.trim()||orig.unit; const tot=parseFloat(document.getElementById('ed_total').value); const qty=parseFloat(document.getElementById('ed_qty').value); if(!nc) return alert('กรุณากรอกรหัส'); if(!nm) return alert('กรุณากรอกชื่ออุปกรณ์'); if(nc!==editCode && items.some(x=>x.code===nc)) return alert('รหัส '+nc+' มีอยู่แล้ว'); if(isNaN(tot)||tot<0) return alert('จำนวนทั้งหมดไม่ถูกต้อง'); if(isNaN(qty)||qty<0) return alert('คงเหลือไม่ถูกต้อง'); if(qty>tot) return alert('คงเหลือห้ามมากกว่าจำนวนทั้งหมด'); orig.code=nc; orig.name=nm; orig.cat=ct; orig.unit=un; orig.total=tot; orig.qty=qty; selCodes=[nc]; editCode=null; save(); render(); }
+function normName(v){ return String(v||'').toLowerCase().replace(/\s+/g,' ').trim(); }
+function isDupName(a, b){ const x=normName(a), y=normName(b); if(!x||!y) return false; if(x===y) return true; const longer=x.length>y.length?x:y, shorter=x.length>y.length?y:x; if(!longer.includes(shorter)) return false; return !/\d/.test(longer.replace(shorter,'')); }
+function findNameDup(nm, excludeCode){ const n=normName(nm); if(!n) return null; return items.find(x=>x.code!==excludeCode && isDupName(x.name, n)) || null; }
+function dupNameMsg(dup){ return 'มีชื่ออุปกรณ์นี้แล้ว: ['+(dup.code||'')+'] '+dup.name+'\nกรุณารับเข้าในชื่อเดิม หรือเปลี่ยนชื่อใหม่ที่ไม่ซ้ำ'; }
+function mergeDupItems(){ let changed=false; const kept=[]; items.forEach(it=>{ const dup=kept.find(k=>isDupName(k.name, it.name)); if(dup){ const q=it.qty||0, t=(it.total??it.qty)||0, oldQty=dup.qty||0; dup.qty=oldQty+q; dup.total=((dup.total??oldQty)||0)+t; changed=true; } else kept.push(it); }); if(changed){ items=kept; selCodes=selCodes.filter(c=>items.some(x=>x.code===c)); } return changed; }
+function saveEdit(){ const orig=items.find(x=>x.code===editCode); if(!orig) return; const nc=document.getElementById('ed_code').value.trim(); const nm=document.getElementById('ed_name').value.trim(); const ct=document.getElementById('ed_cat').value.trim()||'ทั่วไป'; const un=document.getElementById('ed_unit').value.trim()||orig.unit; const tot=parseFloat(document.getElementById('ed_total').value); const qty=parseFloat(document.getElementById('ed_qty').value); if(!nc) return alert('กรุณากรอกรหัส'); if(!nm) return alert('กรุณากรอกชื่ออุปกรณ์'); if(normName(nm)!==normName(orig.name)){ const dup=findNameDup(nm, editCode); if(dup) return alert(dupNameMsg(dup)); } if(nc!==editCode && items.some(x=>x.code===nc)) return alert('รหัส '+nc+' มีอยู่แล้ว'); if(isNaN(tot)||tot<0) return alert('จำนวนทั้งหมดไม่ถูกต้อง'); if(isNaN(qty)||qty<0) return alert('คงเหลือไม่ถูกต้อง'); if(qty>tot) return alert('คงเหลือห้ามมากกว่าจำนวนทั้งหมด'); orig.code=nc; orig.name=nm; orig.cat=ct; orig.unit=un; orig.total=tot; orig.qty=qty; selCodes=[nc]; editCode=null; save(); render(); }
 function toggleSidebar(force){ const sb=document.getElementById('sidebar'); const bd=document.getElementById('backdrop'); if(!sb) return; const open = force!==undefined?force:!sb.classList.contains('open'); sb.classList.toggle('open',open); if(bd) bd.classList.toggle('show',open); }
 function go(k){ if(IS_REQONLY && k!=='req'){ alert('หน้านี้สำหรับใบเบิกอย่างเดียว'); return; } if(!IS_REQONLY && !isLoggedIn()){ render(); return; } cur=k; toggleSidebar(false); render(); }
-function resetData(){ if(confirm('รีเซ็ตกลับเป็นข้อมูล Excel 81 รายการ? ประวัติจะถูกล้างด้วย')){ items=JSON.parse(JSON.stringify(SEED)); items.forEach(i=>{ if(i.total==null) i.total=i.qty; }); tx=[]; reqs=[]; save(); saveTx(); saveReq(); render(); } }
+function resetData(){ if(confirm('รีเซ็ตกลับเป็นข้อมูล Excel 81 รายการ? ประวัติจะถูกล้างด้วย')){ items=JSON.parse(JSON.stringify(SEED)); items.forEach(i=>{ if(i.total==null) i.total=i.qty; }); mergeDupItems(); tx=[]; reqs=[]; save(); saveTx(); saveReq(); render(); } }
 function render(){
   const app=document.getElementById('app');
   const topNav=document.getElementById('topNav'); const logoutBtn=document.getElementById('logoutBtn'); const adminNameEl=document.getElementById('adminName');
@@ -355,8 +364,8 @@ function doIn(){
   let code=document.getElementById('in_code').value.trim();
   if(!name) return alert('กรุณากรอกชื่ออุปกรณ์');
   if(!qty) return alert('กรุณากรอกจำนวน');
-  const f=items.find(x=>x.name===name && x.unit===unit);
-  if(f){ f.qty+=qty; f.total=(f.total??f.qty-qty)+qty; if(code) f.code=code; if(!f.code) f.code=nextCode(f.cat||cat); } else { if(!code) code=nextCode(cat); items.push({name,cat,unit,qty,total:qty,min:0,code}); }
+  const f=items.find(x=>normName(x.name)===normName(name));
+  if(f){ f.qty+=qty; f.total=(f.total??f.qty-qty)+qty; if(code) f.code=code; if(!f.code) f.code=nextCode(f.cat||cat); } else { const dup=findNameDup(name, null); if(dup) return alert(dupNameMsg(dup)); if(!code) code=nextCode(cat); items.push({name,cat,unit,qty,total:qty,min:0,code}); }
   tx.push({t:Date.now(),type:'รับเข้า',name,unit,qty,p,r,po});
   save(); saveTx(); alert('บันทึกรับเข้าแล้ว: '+name+' +'+qty+' '+unit); go('stock');
 }
