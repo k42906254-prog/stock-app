@@ -82,7 +82,9 @@ const CAT_PREFIX={'สายไฟและอุปกรณ์ไฟฟ้า�
 function catPrefix(c){ return CAT_PREFIX[c]||'O'; }
 function renumberCodesIfOld(){ if(!items.some(i=>{ const p=catPrefix(i.cat), c=String(i.code||''), n=c.slice(p.length); return c.slice(0,p.length)!==p || n==='' || isNaN(Number(n)); })) return false; const _n={}; items.forEach(i=>{ const _p=catPrefix(i.cat); _n[_p]=(_n[_p]||0)+1; i.code=_p+String(_n[_p]).padStart(3,'0'); }); return true; }
 /* ===== เชื่อมต่อ Google Sheets (Apps Script) ===== */
-let GS_URL = (localStorage.getItem('stock_gs_url') || 'https://script.google.com/macros/s/AKfycbxj1Xbs6bwN-cU8b7i0zxulF4BwChWoL630tITxNjEuRbb213mOJeOdGtjRWmmC2k7Lug/exec').trim().replace(/\/$/, '');
+let GS_URL = (localStorage.getItem('stock_gs_url') || 'https://script.google.com/macros/s/AKfycbyTgWJ33dzbZimjpvbPgpKGKMPs4mT3dwag0096eGd8Q1trAK_4gkiCWDB2I0lydQqJ-g/exec').trim().replace(/\/$/, '');
+// เครื่องที่เคยเซฟลิงก์เก่าไว้ -> สลับเป็นลิงก์ใหม่ให้เอง
+if(GS_URL === 'https://script.google.com/macros/s/AKfycbxj1Xbs6bwN-cU8b7i0zxulF4BwChWoL630tITxNjEuRbb213mOJeOdGtjRWmmC2k7Lug/exec' || GS_URL === 'https://script.google.com/macros/s/AKfycbwUmLFZPsOHLfGmyHybQGJHBpD6MGcrGaZHFQADl-egZ3qYdF4c1Fdw8yrQ_I81vT2IIQ/exec'){ GS_URL = 'https://script.google.com/macros/s/AKfycbyTgWJ33dzbZimjpvbPgpKGKMPs4mT3dwag0096eGd8Q1trAK_4gkiCWDB2I0lydQqJ-g/exec'; localStorage.setItem('stock_gs_url', GS_URL); }
 localStorage.removeItem('stock_sb_url'); localStorage.removeItem('stock_sb_key');
 let _loading = false, _cloudTimer = null;
 function sbReady(){ return !!GS_URL; }
