@@ -131,8 +131,7 @@ async function saveCloudFromModal(){
     if(n === 0){
       mm.textContent = 'เชื่อมต่อได้แล้ว แต่ใน Sheet ยังมี 0 รายการ กดปุ่ม ส่งข้อมูลขึ้น Google Sheets อีกครั้ง';
       mm.style.color = '#c47a00';
-      cloudMsg('เชื่อมแล้ว แต่ Sheet ยังมี 0 รายการ
-กดปุ่ม ส่งข้อมูลขึ้น Google Sheets', '#c47a00');
+      cloudMsg('เชื่อมแล้ว แต่ Sheet ยังมี 0 รายการ\nกดปุ่ม ส่งข้อมูลขึ้น Google Sheets', '#c47a00');
     } else {
       mm.textContent = 'เชื่อมต่อสำเร็จ ใน Sheet มีสต็อก ' + n + ' รายการแล้ว';
       mm.style.color = '#2f9e6a';
@@ -147,8 +146,7 @@ async function saveCloudFromModal(){
 }
 async function setupCloud(){ openCloudModal(); }
 async function forceSync(){
-  if(!sheetsReady()){ cloudMsg('ยังไม่เชื่อมต่อ Google Sheets
-กดปุ่ม เชื่อมต่อ Google Sheets ก่อน', '#d9453d'); openCloudModal(); return; }
+  if(!sheetsReady()){ cloudMsg('ยังไม่เชื่อมต่อ Google Sheets\nกดปุ่ม เชื่อมต่อ Google Sheets ก่อน', '#d9453d'); openCloudModal(); return; }
   _cloudReady = true;
   setCloud('sync');
   try{
@@ -157,11 +155,8 @@ async function forceSync(){
     const n = (d && d.items) ? d.items.length : 0;
     const nq = (d && d.reqs) ? d.reqs.length : 0;
     setCloud('on');
-    cloudMsg('ส่งขึ้น Google Sheets แล้ว
-ใน Sheet มีสต็อก ' + n + ' รายการ • ใบเบิก ' + nq + ' ใบ' + (n === 0 ? '
-ถ้ายังเป็น 0 ให้กดอีกครั้ง' : ''), n === 0 ? '#c47a00' : '#2f9e6a');
-  }catch(e){ setCloud('err'); cloudMsg('ส่งขึ้น Google Sheets ไม่ได้: ' + e.message + '
-ตรวจสิทธิ์ deployment เป็น Anyone', '#d9453d'); }
+    cloudMsg('ส่งขึ้น Google Sheets แล้ว\nใน Sheet มีสต็อก ' + n + ' รายการ • ใบเบิก ' + nq + ' ใบ' + (n === 0 ? '\nถ้ายังเป็น 0 ให้กดอีกครั้ง' : ''), n === 0 ? '#c47a00' : '#2f9e6a');
+  }catch(e){ setCloud('err'); cloudMsg('ส่งขึ้น Google Sheets ไม่ได้: ' + e.message + '\nตรวจสิทธิ์ deployment เป็น Anyone', '#d9453d'); }
   render();
 }
 async function loadFromCloud(){
