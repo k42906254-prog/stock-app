@@ -81,7 +81,7 @@ const CAT_PREFIX={'สายไฟและอุปกรณ์ไฟฟ้า�
 function catPrefix(c){ return CAT_PREFIX[c]||'OTH'; }
 /* ===== เชื่อมต่อ Google Sheets ===== */
 const SHEETS_DEFAULT = 'https://script.google.com/macros/s/AKfycbyTgWJ33dzbZimjpvbPgpKGKMPs4mT3dwag0096eGd8Q1rAK_4gkiCWDB2I0lydQqJ-g/exec';
-let SHEETS_URL = (localStorage.getItem('stock_sheets_url') || SHEETS_DEFAULT).replace(/\/$/, '');
+let SHEETS_URL = (localStorage.getItem('stock_sheets_url') || SHEETS_DEFAULT).replace(/\s+/g, '').replace(/\/$/, '');
 localStorage.removeItem('stock_sb_url'); localStorage.removeItem('stock_sb_key'); localStorage.removeItem('stock_api_url');
 let _loading = false, _cloudTimer = null, _cloudReady = false;
 function sheetsReady(){ return !!SHEETS_URL; }
@@ -117,7 +117,7 @@ function openCloudModal(){
 function closeCloudModal(){ const m = document.getElementById('cloudModal'); if(m) m.style.display = 'none'; }
 function cloudMsg(msg, color){ const el = document.getElementById('cloudMsg'); if(el){ el.style.color = color || '#555'; el.textContent = msg; } }
 async function saveCloudFromModal(){
-  const u = (document.getElementById('inSbUrl').value || '').trim().replace(/\/$/, '');
+  const u = (document.getElementById('inSbUrl').value || '').trim().replace(/\s+/g, '').replace(/\/$/, '');
   const mm = document.getElementById('cloudModalMsg');
   if(!u){ mm.textContent = 'กรุณาวางลิงก์ /exec ก่อน'; return; }
   SHEETS_URL = u;
