@@ -264,7 +264,7 @@ function esc(t){ return String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&l
 const CAT_ORDER=['สายไฟและอุปกรณ์ไฟฟ้าทั่วไป','สุขภัณฑ์และอุปกรณ์ประปา','เครื่องมือและวัสดุสิ้นเปลือง','ระบบปรับอากาศและงานท่อ','ระบบกล้องวงจรปิด','วัสดุสิ้นเปลืองแม่บ้านและรปภ'];
 function catNum(c){ const i=CAT_ORDER.indexOf(c); return i>=0?String(i+1):''; }
 function catLabel(c){ const n=catNum(c); return n? n+'. '+c : c; }
-function cats(){ const s=new Set(items.map(i=>i.cat)); s.add('วัสดุสิ้นเปลืองแม่บ้านและรปภ'); return [...s].sort((a,b)=>{ const ia=CAT_ORDER.indexOf(a), ib=CAT_ORDER.indexOf(b); if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return a.localeCompare(b,'th'); }); }
+function cats(){ const s=new Set(CAT_ORDER); items.forEach(i=>{ if(i.cat) s.add(i.cat); }); return [...s].sort((a,b)=>{ const ia=CAT_ORDER.indexOf(a), ib=CAT_ORDER.indexOf(b); if(ia>=0&&ib>=0) return ia-ib; if(ia>=0) return -1; if(ib>=0) return 1; return a.localeCompare(b,'th'); }); }
 const ADMINS = { 'กวิน':'กวิน (วิน)', 'วิน':'กวิน (วิน)', 'kawin':'กวิน (วิน)', 'kawin eng':'กวิน (วิน)', 'win':'กวิน (วิน)', 'กรทิพา':'กรทิพา (ตาล)', 'ตาล':'กรทิพา (ตาล)', 'krathipa':'กรทิพา (ตาล)', 'tal':'กรทิพา (ตาล)', 'นันทวัน':'นันทวัน (เนล)', 'เนล':'นันทวัน (เนล)', 'nantawan':'นันทวัน (เนล)', 'nel':'นันทวัน (เนล)' };
 let ADMIN_NAME = sessionStorage.getItem('stock_admin_name')||'';
 function isLoggedIn(){ return !!ADMIN_NAME; }
@@ -299,7 +299,27 @@ function saveEdit(){ const orig=items.find(x=>x.code===editCode); if(!orig) retu
 function toggleSidebar(force){ const sb=document.getElementById('sidebar'); const bd=document.getElementById('backdrop'); if(!sb) return; const open = force!==undefined?force:!sb.classList.contains('open'); sb.classList.toggle('open',open); if(bd) bd.classList.toggle('show',open); }
 function go(k){ if(IS_REQONLY && k!=='req'){ alert('หน้านี้สำหรับใบเบิกอย่างเดียว'); return; } if(!IS_REQONLY && !isLoggedIn()){ render(); return; } cur=k; toggleSidebar(false); render(); }
 function resetData(){ if(confirm('รีเซ็ตกลับเป็นข้อมูล Excel 81 รายการ? ประวัติจะถูกล้างด้วย')){ items=JSON.parse(JSON.stringify(SEED)); items.forEach(i=>{ if(i.total==null) i.total=i.qty; }); tx=[]; reqs=[]; save(); saveTx(); saveReq(); render(); } }
+
+const CAT_BY_PREFIX={'E':'สายไฟและอุปกรณ์ไฟฟ้าทั่วไป','ELC':'สายไฟและอุปกรณ์ไฟฟ้าทั่วไป','P':'สุขภัณฑ์และอุปกรณ์ประปา','PLB':'สุขภัณฑ์และอุปกรณ์ประปา','T':'เครื่องมือและวัสดุสิ้นเปลือง','CON':'เครื่องมือและวัสดุสิ้นเปลือง','A':'ระบบปรับอากาศและงานท่อ','HAC':'ระบบปรับอากาศและงานท่อ','C':'ระบบกล้องวงจรปิด','CTV':'ระบบกล้องวงจรปิด','H':'วัสดุสิ้นเปลืองแม่บ้านและรปภ','HSK':'วัสดุสิ้นเปลืองแม่บ้านและรปภ'};
+function normalizeItemCats(){
+  if(!Array.isArray(items)) return;
+  items.forEach(i=>{
+    if(CAT_ORDER.includes(i.cat)) return;
+    const m=String(i.code||'').toUpperCase().match(/^[A-Z]+/);
+    const p=m?m[0]:'';
+    if(CAT_BY_PREFIX[p]) i.cat=CAT_BY_PREFIX[p];
+    else if(p && CAT_BY_PREFIX[p[0]]) i.cat=CAT_BY_PREFIX[p[0]];
+  });
+}
+function onStockSearch(el){
+  q=el.value;
+  const pos=(typeof el.selectionStart==='number')?el.selectionStart:q.length;
+  render();
+  const n=document.getElementById('stockSearch');
+  if(n){ n.focus(); try{ n.setSelectionRange(pos,pos); }catch(e){} }
+}
 function render(){
+  normalizeItemCats();
   const app=document.getElementById('app');
   const topNav=document.getElementById('topNav'); const logoutBtn=document.getElementById('logoutBtn'); const adminNameEl=document.getElementById('adminName');
   const qrBtn=document.getElementById('qrTopBtn'); const sidebar=document.getElementById('sidebar'); const mainCol=document.getElementById('mainCol'); const topbar=document.getElementById('topbar'); const userAv=document.getElementById('userAv');
@@ -316,7 +336,7 @@ function render(){
     <div class="card"><h2>รายการล่าสุดที่รับเข้า / เบิก</h2>${tx.slice(-10).reverse().map(t=>`<div>${new Date(t.t).toLocaleString('th-TH')} — ${esc(t.type)} ${esc(t.name)} ${t.qty} ${esc(t.unit)}</div>`).join('') || '<span class="m">ยังไม่มีประวัติ</span>'}</div>`;
   } else if(cur==='stock'){
     const allCats=['ทั้งหมด',...cats()];
-    app.innerHTML = `<div class="card"><h2>สต็อกสินค้า</h2><input placeholder="🔍 ค้นหาชื่ออุปกรณ์ / หมวดหมู่..." value="${esc(q)}" oninput="q=this.value;render()">
+    app.innerHTML = `<div class="card"><h2>สต็อกสินค้า</h2><input id="stockSearch" placeholder="🔍 ค้นหาชื่ออุปกรณ์ / หมวดหมู่..." value="${esc(q)}" oninput="onStockSearch(this)" autocomplete="off">
     <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:6px">${allCats.map((c,ci)=>`<button class="chip ${c===catFilter?'on':''}" style="background:${c==='ทั้งหมด'?'#e8eef4':catColor(c)};color:${c==='ทั้งหมด'?'#334155':'#fff'}" onclick="catFilter='${esc(c).replace(/'/g,"\\'")}';render()">${c==='ทั้งหมด'?'ทั้งหมด':esc(catLabel(c))}</button>`).join('')}</div>
     
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">${editMode?`<button class="btn g" onclick="selectAllVisible()">☑️ เลือกทั้งหมดที่เห็น</button><button class="btn g" onclick="clearSel()">ล้างที่เลือก</button><button class="btn" style="background:#e8890c;color:#fff" onclick="openEditSelected()">✏️ แก้ไขรายการที่ติ๊ก</button><button class="btn" style="background:#d9453d;color:#fff" onclick="deleteSelected(this)">🗑️ ลบที่เลือก</button><button class="btn g" onclick="toggleEditMode()">ปิดโหมดแก้ไข</button><span style="align-self:center"><small class="m">ติ๊กแล้ว <b>${selCodes.length}</b> รายการ: ${selCodes.map(c=>'['+esc(c)+']').join(' ')||'-'}</small></span>`:`<button class="btn" style="background:#e8890c;color:#fff" onclick="toggleEditMode()">✏️ แก้ไขข้อมูล</button><span style="align-self:center"><small class="m">กดแก้ไขข้อมูลก่อน ช่องติ๊กถึงจะขึ้น</small></span>`}</div></div>
