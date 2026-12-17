@@ -81,7 +81,6 @@ const CAT_PREFIX={'สายไฟและอุปกรณ์ไฟฟ้า�
 function catPrefix(c){ return CAT_PREFIX[c]||'OTH'; }
 /* ===== เชื่อมต่อ Google Sheets ===== */
 const SHEETS_DEFAULT = 'https://script.google.com/macros/s/AKfycbyTgWJ33dzbZimjpvbPgpKGKMPs4mT3dwag0096eGd8Q1rAK_4gkiCWDB2I0lydQqJ-g/exec';
-const SHEETS_KEY = 'STOCK-SUPREME-K3y-9f2a7c4e-2026'; // รหัสลับ ต้องตรงกับ API_KEY ใน Apps Script
 let SHEETS_URL = (localStorage.getItem('stock_sheets_url') || SHEETS_DEFAULT).replace(/\s+/g, '').replace(/\/$/, '');
 localStorage.removeItem('stock_sb_url'); localStorage.removeItem('stock_sb_key'); localStorage.removeItem('stock_api_url');
 let _loading = false, _cloudTimer = null, _cloudReady = false;
@@ -93,11 +92,11 @@ function setCloud(s){
     : s==='sync' ? '↻ กำลังซิงก์...' : '○ ยังไม่เชื่อม Google Sheets';
 }
 async function sheetsUpsert(){
-  const r = await fetch(SHEETS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ items, fx: tx, reqs, key: SHEETS_KEY }) });
+  const r = await fetch(SHEETS_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ items, fx: tx, reqs }) });
   const j = await r.json(); if(!j.ok) throw new Error(j.error || 'save failed');
 }
 async function sheetsLoad(){
-  const r = await fetch(SHEETS_URL + '?key=' + encodeURIComponent(SHEETS_KEY));
+  const r = await fetch(SHEETS_URL);
   const j = await r.json(); if(!j.ok) throw new Error(j.error || 'load failed');
   return j.data || null;
 }
@@ -190,8 +189,8 @@ items.forEach(i=>{ if(i.total==null) i.total = i.qty; });
 if(items.some(i=>!i.code || /^M\d+$/.test(i.code||''))){ const _n={}; items.forEach(i=>{ const _p=catPrefix(i.cat); _n[_p]=(_n[_p]||0)+1; i.code=_p+String(_n[_p]).padStart(3,'0'); }); }
 save();
 function escXml(s){ return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function sheetXml(name, list){ let x='<Worksheet ss:Name="'+escXml(String(name).slice(0,31).replace(/[\/\?\*\[\]:]/g,' '))+'"><Table>'; x+='<Row><Cell><Data ss:Type="String">'+escXml(name)+'</Data></Cell></Row>'; x+='<Row>'+['รหัส','อุปกรณ์','หมวดหมู่','จำนวนทั้งหมด','คงเหลือ','หน่วย','สถานะ'].map(h=>'<Cell><Data ss:Type="String">'+escXml(h)+'</Data></Cell>').join('')+'</Row>'; list.forEach(i=>{ x+='<Row><Cell><Data ss:Type="String">'+escXml(i.code||'')+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.name)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(catLabel(i.cat))+'</Data></Cell><Cell><Data ss:Type="Number">'+(i.total??i.qty)+'</Data></Cell><Cell><Data ss:Type="Number">'+i.qty+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.unit)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(isLow(i)?('ใกล้หมด '+lowPct(i)+'%'):'ปกติ')+'</Data></Cell></Row>'; }); x+='<Row><Cell><Data ss:Type="String">รวม</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String">'+list.length+' รายการ</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+(i.total??i.qty),0)+'</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+i.qty,0)+'</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String"></Data></Cell></Row>'; x+='</Table></Worksheet>'; return x; }
-function sheetXmlGeneric(name, headers, rows){ let x='<Worksheet ss:Name="'+escXml(String(name).slice(0,31).replace(/[\/\?\*\[\]:]/g,' '))+'"><Table>'; x+='<Row><Cell><Data ss:Type="String">'+escXml(name)+'</Data></Cell></Row>'; x+='<Row>'+headers.map(h=>'<Cell><Data ss:Type="String">'+escXml(h)+'</Data></Cell>').join('')+'</Row>'; rows.forEach(r=>{ x+='<Row>'+r.map(v=>'<Cell><Data ss:Type="'+(typeof v==='number'?'Number':'String')+'">'+escXml(v)+'</Data></Cell>').join('')+'</Row>'; }); x+='</Table></Worksheet>'; return x; }
+function sheetXml(name, list){ let x='<Worksheet ss:Name="'+escXml(String(name).slice(0,31).replace(/[\\/\?\*\[\]:]/g,' '))+'"><Table>'; x+='<Row><Cell><Data ss:Type="String">'+escXml(name)+'</Data></Cell></Row>'; x+='<Row>'+['รหัส','อุปกรณ์','หมวดหมู่','จำนวนทั้งหมด','คงเหลือ','หน่วย','สถานะ'].map(h=>'<Cell><Data ss:Type="String">'+escXml(h)+'</Data></Cell>').join('')+'</Row>'; list.forEach(i=>{ x+='<Row><Cell><Data ss:Type="String">'+escXml(i.code||'')+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.name)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(catLabel(i.cat))+'</Data></Cell><Cell><Data ss:Type="Number">'+(i.total??i.qty)+'</Data></Cell><Cell><Data ss:Type="Number">'+i.qty+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(i.unit)+'</Data></Cell><Cell><Data ss:Type="String">'+escXml(isLow(i)?('ใกล้หมด '+lowPct(i)+'%'):'ปกติ')+'</Data></Cell></Row>'; }); x+='<Row><Cell><Data ss:Type="String">รวม</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String">'+list.length+' รายการ</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+(i.total??i.qty),0)+'</Data></Cell><Cell><Data ss:Type="Number">'+list.reduce((s,i)=>s+i.qty,0)+'</Data></Cell><Cell><Data ss:Type="String"></Data></Cell><Cell><Data ss:Type="String"></Data></Cell></Row>'; x+='</Table></Worksheet>'; return x; }
+function sheetXmlGeneric(name, headers, rows){ let x='<Worksheet ss:Name="'+escXml(String(name).slice(0,31).replace(/[\\/\?\*\[\]:]/g,' '))+'"><Table>'; x+='<Row><Cell><Data ss:Type="String">'+escXml(name)+'</Data></Cell></Row>'; x+='<Row>'+headers.map(h=>'<Cell><Data ss:Type="String">'+escXml(h)+'</Data></Cell>').join('')+'</Row>'; rows.forEach(r=>{ x+='<Row>'+r.map(v=>'<Cell><Data ss:Type="'+(typeof v==='number'?'Number':'String')+'">'+escXml(v)+'</Data></Cell>').join('')+'</Row>'; }); x+='</Table></Worksheet>'; return x; }
 function togglePrintCat(c, on){ const s=window._printSel; if(!s) return; if(on){ if(!s.cats.includes(c)) s.cats.push(c); } else s.cats=s.cats.filter(x=>x!==c); render(); }
 function togglePrintAll(on){ const s=window._printSel; if(!s) return; s.cats = on ? [...cats()] : []; s.topics = on ? ['stock','req','in'] : []; render(); }
 function togglePrintTopic(tp, on){ const s=window._printSel; if(!s) return; if(on){ if(!s.topics.includes(tp)) s.topics.push(tp); } else s.topics=s.topics.filter(x=>x!==tp); render(); }
